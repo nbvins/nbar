@@ -3,9 +3,10 @@
 # nbar -- system status for NetBSD.
 #
 
-VERSION=1.1
+VERSION=1.2
 
-PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/X11R7/bin:/usr/pkg/bin
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+PATH=${PATH}:/usr/X11R7/bin:/usr/pkg/bin
 LC_NUMERIC=C
 export PATH LC_NUMERIC
 
@@ -49,7 +50,7 @@ is_uint()
 	[ "${#1}" -le 5 ] || return 1
 
 	awk -v n="$1" -v max="$2" '
-		BEGIN { exit !(n >= 1 && n <= max && n == int(n)) }
+		BEGIN { exit !(n >= 1 && n <= max) }
 	'
 }
 
@@ -148,7 +149,7 @@ is_uint "$WIDTH" 32768 || WIDTH=1280
 is_uint "$INTERVAL" 3600 || INTERVAL=2
 is_uint "$TITLELEN" 4096 || TITLELEN=40
 
-[ "$TITLELEN" -ge 4 ] 2>/dev/null || TITLELEN=40
+[ "$TITLELEN" -ge 4 ] || TITLELEN=40
 
 case "$BOTTOM" in
 0|1) ;;
@@ -198,8 +199,8 @@ do
 	batteries=${batteries#*,}
 
 	case "$battery" in
-	all|bat\*) ;;
-	bat*)
+	all) ;;
+	bat[0-9]*)
 		case "${battery#bat}" in
 		''|*[!0-9]*)
 			printf '%s: invalid battery: %s\n' \
@@ -322,12 +323,12 @@ if has_field host; then
 	fi
 
 	HOST=$(printf '%s\n' "${HOST:-unknown}" | clean)
-	HOST=${HOST:-unknown}
 fi
 
 wm()
 {
-	wm_id=$(xprop -root -notype _NET_SUPPORTING_WM_CHECK 2>/dev/null |
+	wm_id=$(xprop -root -notype \
+	    _NET_SUPPORTING_WM_CHECK 2>/dev/null |
 	    awk '$NF ~ /^0x[[:xdigit:]]+$/ { print $NF; exit }')
 
 	wm_name=
@@ -345,7 +346,8 @@ wm()
 	fi
 
 	if [ -z "$wm_name" ]; then
-		wm_name=$(ps -ax -o ucomm= 2>/dev/null | awk '
+		wm_name=$(ps -ax -o ucomm= 2>/dev/null |
+		    awk '
 			$1 ~ /^(ctwm|twm|cwm|dwm|spectrwm|i3|bspwm|awesome|\
 				xmonad|herbstluftwm|openbox|fluxbox|fvwm|\
 				fvwm3|icewm|jwm|windowmaker|wmaker|pekwm|\
@@ -360,10 +362,12 @@ wm()
 
 desktop()
 {
-	desk_id=$(xprop -root -notype _NET_CURRENT_DESKTOP 2>/dev/null |
+	desk_id=$(xprop -root -notype \
+	    _NET_CURRENT_DESKTOP 2>/dev/null |
 	    awk '$NF ~ /^[0-9]+$/ { print $NF; exit }')
 
-	desk_win_id=$(xprop -root -notype _NET_ACTIVE_WINDOW 2>/dev/null |
+	desk_win_id=$(xprop -root -notype \
+	    _NET_ACTIVE_WINDOW 2>/dev/null |
 	    awk '$NF ~ /^0x[[:xdigit:]]+$/ { print $NF; exit }')
 
 	desk_win=Desktop
@@ -382,7 +386,8 @@ desktop()
 
 	desk_win=$(printf '%s\n' "$desk_win" | clean | title)
 
-	printf '[%s] [%s]' "${desk_id:-?}" "${desk_win:-Desktop}"
+	printf '[%s] [%s]' \
+	    "${desk_id:-?}" "${desk_win:-Desktop}"
 }
 
 cpu()
@@ -420,7 +425,8 @@ cpu()
 		}
 	    ')
 
-	IFS=' ' read -r cpu_user cpu_nice cpu_sys cpu_intr cpu_idle <<EOF
+	IFS=' ' read -r cpu_user cpu_nice cpu_sys \
+	    cpu_intr cpu_idle <<EOF
 $cpu_data
 EOF
 
@@ -440,8 +446,10 @@ EOF
 			    -v u="$cpu_user" -v n="$cpu_nice" \
 			    -v s="$cpu_sys" -v i="$cpu_intr" \
 			    -v d="$cpu_idle" \
-			    -v ou="$cpu_old_user" -v on="$cpu_old_nice" \
-			    -v os="$cpu_old_sys" -v oi="$cpu_old_intr" \
+			    -v ou="$cpu_old_user" \
+			    -v on="$cpu_old_nice" \
+			    -v os="$cpu_old_sys" \
+			    -v oi="$cpu_old_intr" \
 			    -v od="$cpu_old_idle" '
 				BEGIN {
 					du=u-ou
@@ -463,7 +471,6 @@ EOF
 			')
 		fi
 
-		# Keep the latest valid sample.
 		cpu_old_user=$cpu_user
 		cpu_old_nice=$cpu_nice
 		cpu_old_sys=$cpu_sys
@@ -513,7 +520,7 @@ EOF
 
 mem()
 {
-	mem_stats=$(vmstat -s | awk '
+	mem_pages=$(vmstat -s | awk '
 		$2 == "pages" {
 			if ($3 == "active")
 				active = $1
@@ -523,20 +530,29 @@ mem()
 				paging = $1
 		}
 		END {
-			printf "%d\n", active + wired + paging
+			if (active == "" || wired == "" || paging == "")
+				exit 1
+			printf "%.0f\n", active + wired + paging
 		}
-	')
+	') || return
 
-	mem_used=$(($(echo "$mem_stats") * $(sysctl -n hw.pagesize)))
-	mem_total=$(sysctl -n hw.physmem64)
+	case "$MEMTOTAL:$PAGESIZE" in
+	*[!0-9:]*|:*|*:) return ;;
+	esac
 
-	MEM=$(awk -v used="$mem_used" -v total="$mem_total" '
+	[ "$MEMTOTAL" -gt 0 ] && [ "$PAGESIZE" -gt 0 ] || return
+
+	mem_used=$(($mem_pages * $PAGESIZE))
+	mem_gb=1073741824
+
+	MEM=$(awk -v used="$mem_used" -v total="$MEMTOTAL" \
+	    -v gb="$mem_gb" '
 		BEGIN {
-			printf "%.1fG/%.1fG", used / 1073741824, total / 1073741824
+			printf "%.1fG/%.1fG", used / gb, total / gb
 		}
 	')
 
-	mem_pct=$((mem_used * 100 / mem_total))
+	mem_pct=$((mem_used * 100 / MEMTOTAL))
 
 	if [ "$mem_pct" -ge 90 ]; then
 		MEM_COLOR=$red
@@ -573,8 +589,6 @@ battery()
 			for (i=1; i<=nsel; i++) {
 				if (selection[i] == "all")
 					all=1
-				else if (selection[i] == "bat*")
-					wildcard=1
 				else
 					selected[selection[i]]=1
 			}
@@ -624,8 +638,7 @@ battery()
 			for (i=1; i<=nbat; i++) {
 				id=ids[i]
 
-				if (!all && !wildcard &&
-				    !(("bat" id) in selected))
+				if (!all && !(("bat" id) in selected))
 					continue
 
 				if (present[id]!="TRUE" && present[id]!="ON")
@@ -730,13 +743,6 @@ statusbar()
 	left=
 	right=
 
-	desk=
-	net=
-	vol=
-	diskinfo=
-	batt=
-	time=
-
 	if has_field cpu || has_field batt; then
 		sensors=$(envstat 2>/dev/null)
 	else
@@ -787,12 +793,14 @@ statusbar()
 		cpu_info=
 
 		if [ -n "$CPU_LOAD" ]; then
-			cpu_info="%{F${CPU_LOAD_COLOR}}$(printf '%3s%%' \
-			    "$CPU_LOAD")"
+			cpu_info="%{F${CPU_LOAD_COLOR}}"
+			cpu_info="${cpu_info}$(printf '%3s%%' "$CPU_LOAD")"
 		fi
 
 		if [ -n "$CPU_TEMP" ]; then
-			cpu_info="${cpu_info}${cpu_info:+ }%{F${CPU_TEMP_COLOR}}(${CPU_TEMP}°C)"
+			cpu_info="${cpu_info}${cpu_info:+ }"
+			cpu_info="${cpu_info}%{F${CPU_TEMP_COLOR}}"
+			cpu_info="${cpu_info}(${CPU_TEMP}°C)"
 		fi
 
 		add_right "%{F${lb}}CPU %{F-}${cpu_info}%{F-}"
