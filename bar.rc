@@ -1,0 +1,78 @@
+# nbar configuration file.
+#
+# Uncomment options to override defaults.
+
+# Bar settings.
+# NAME=nbar
+# FONT=fixed
+# HEIGHT=24
+# WIDTH=1280
+# BOTTOM=0
+
+# Refresh interval (seconds).
+# INTERVAL=2
+
+# Host identification.
+# Available fields: vendor, product, version.
+# HOST_FIELDS=vendor,product,version
+
+# Maximum focused window title length.
+# TITLELEN=40
+
+# Comma-separated list of fields.
+# FIELDS=host,wm,desktop,cpu,mem,net,batt,vol,disk,clock
+
+# Hardware settings.
+# DISK=/		# filesystem to monitor	
+# MIXER=outputs.master	# mixer to query
+# BATTERIES=bat0	# batteries to display
+
+# Clock format (see date(1)).
+# DATEFMT='%a %H:%M'
+
+# Colour theme.
+# (RGB hexadecimal values).
+
+THEME=default
+
+case "$THEME" in
+default)
+	BG=1C1B19	# Background.
+	FG=FCE8C3	# Foreground.
+	C1=BAA67F	# Labels.
+	C2=68A8E4	# Highlight.
+	C3=FF5F00	# Separators
+        ;;
+netbsd)
+	BG=E8E1D2
+	FG=302C28
+	C1=51483F
+	C2=A34419
+	C3=928779
+	;;
+gruvbox)
+	BG=282828
+	FG=EBDBB2
+	C1=A89984
+	C2=FE8019
+	C3=665C54
+	;;
+onedark)
+	BG=282C34
+	FG=ABB2BF
+	C1=ABB2BF
+	C2=61AFEF
+	C3=5C6370
+	;;
+papercolor)
+	BG=EEEEEE
+	FG=444444
+	C1=005F87
+	C2=AF0000
+	C3=BCBCBC
+	;;
+*)
+	printf '%s: unknown colour theme: %s\n' \
+	    "${0##*/}" "$THEME" >&2
+	;;
+esac

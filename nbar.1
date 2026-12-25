@@ -1,0 +1,235 @@
+.Dd December 22, 2026
+.Dt NBAR 1
+.Os
+.Sh NAME
+.Nm nbar
+.Nd system status bar for NetBSD
+.Sh SYNOPSIS
+.Nm
+.Op Fl b
+.Op Fl c Ar file
+.Op Fl f Ar font
+.Op Fl h
+.Op Fl i Ar seconds
+.Op Fl p Ar fields
+.Op Fl v
+.Sh DESCRIPTION
+.Nm
+displays system status information in a bar using
+.Xr lemonbar 1 .
+It reports selected system, hardware and desktop information,
+and periodically refreshes the display.
+.Pp
+By default,
+.Nm
+reads its configuration from
+ .Pa ~/.config/nbar/bar.rc .
+.Sh OPTIONS
+The following options are available:
+.Bl -tag -width Ds
+.It Fl b
+Display the bar at the bottom of the screen.
+Default is top.
+.It Fl c Ar file
+Read configuration from
+.Ar file
+instead of the default configuration file.
+.It Fl f Ar font
+Set the font.
+.It Fl h
+Display usage information and exit.
+.It Fl i Ar seconds
+Set the refresh interval in seconds.
+.It Fl p Ar fields
+Specify a comma-separated list of fields to display.
+.It Fl v
+Display version information and exit.
+.El
+.Sh FIELDS
+The following fields are supported:
+.Bl -tag -width desktop
+.It Cm host
+System vendor, product and version.
+.It Cm wm
+Window manager.
+.It Cm desktop
+Current desktop and focused window.
+.It Cm cpu
+CPU utilisation and temperature.
+.It Cm mem
+Physical memory usage.
+.It Cm net
+Default-route IPv4 interface and address.
+.It Cm batt
+Charge and state of the first available battery.
+.It Cm vol
+Master audio volume.
+.It Cm disk
+Filesystem usage.
+.It Cm clock
+Date and time.
+.El
+.Sh CONFIGURATION
+.Nm
+searches for a configuration file in the following order:
+.Bl -enum
+.It
+The file specified with the
+.Fl c
+option.
+.It
+.Pa ~/.config/nbar/bar.rc .
+.It
+.Pa @SYSCONFDIR@/etc/nbar/bar.rc .
+.El
+.Pp
+If no configuration file is found, built-in defaults are used.
+An explicitly specified configuration file that cannot be read
+is an error.
+.Pp
+The configuration file is a shell script and may define the following
+variables:
+.Bl -tag -width DATEFMT
+.It Va NAME
+Window name.
+Default:
+.Dq nbar .
+.It Va FONT
+Font.
+Default:
+.Dq fixed .
+.It Va HEIGHT
+Bar height in pixels.
+Default:
+.Dq 24 .
+.It Va WIDTH
+Fallback bar width in pixels.
+Default:
+.Dq 1280 .
+.It Va INTERVAL
+Refresh interval in seconds.
+Default:
+.Dq 2 .
+.It Va HOST_FIELDS
+Comma-separated list of DMI attributes used to identify the machine.
+Supported values are
+.Dq vendor ,
+.Dq product ,
+and
+.Dq version .
+Default:
+.Dq vendor,version .
+.It Va TITLELEN
+Maximum focused window title length.
+Default:
+.Dq 40 .
+.It Va DISK
+Mout point of the filesystem to monitor.
+Default:
+.Pa / .
+.It Va BATTERIES
+Comma-separated list of batteries to monitor.
+Accepts individual battery identifiers
+.Pq e.g. bat0,bat1 ,
+.Dq or all ,
+to select all batteries.
+Default:
+.Dq bat0 .
+.It Va MIXER
+Audio mixer control.
+Default:
+.Dq outputs.master .
+.It Va DATEFMT
+Format string passed to
+.Xr date 1 .
+Default:
+.Dq %a %H:%M .
+.It Va FIELDS
+Comma-separated list of fields to display.
+.It Va BOTTOM
+Display the bar at the bottom when set to
+.Dq 1 .
+.It Va GEOM
+Bar geometry passed to
+.Xr lemonbar 1 .
+.It Va HOST
+Override the displayed machine name.
+.It Va BG
+Background colour.
+.It Va FG
+Foreground colour.
+.It Va C1
+Label colour.
+.It Va C2
+Highlight colour.
+.It Va C3
+Separator colour.
+.It Va THEME
+Colour theme.
+Supported values are
+.Dq default ,
+.Dq netbsd ,
+.Dq gruvbox ,
+.Dq onedark
+and
+.Dq papercolor .
+Custom themes can be configured by the user inside bar.rc.
+.El
+.Pp
+Command-line options override the corresponding configuration
+settings.
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.config/nbar/bar.rc
+User configuration file.
+.It Pa @SYSCONFDIR@/etc/nbar/bar.rc
+System-wide configuration file.
+.El
+.Sh EXAMPLES
+Display the bar at the bottom of the screen, with a refresh
+interval of 5 seconds:
+.Pp
+.Dl $ nbar -b -i 5
+.Pp
+Display only CPU, memory, battery and clock information:
+.Pp
+.Dl $ nbar -p cpu,mem,batt,clock
+.Pp
+Use a custom configuration file and font:
+.Pp
+.Dl $ nbar -c ~/.config/nbar/laptop.rc -f "*-helvetica-*-r-*--12-*-*"
+.Sh REQUIREMENTS
+.Nm
+requires
+.Xr lemonbar 1 ,
+.Xr awk 1 ,
+.Xr xprop 1 ,
+.Xr xdpyinfo 1 ,
+and standard
+.Nx system utilities.
+.Sh EXIT STATUS
+The
+.Nm
+utility exits with one of the following values:
+.Bl -tag -width Ds
+.It 0
+Successful termination.
+.It 1
+Invalid command-line arguments or configuration.
+.It 2
+.Xr lemonbar 1
+is unavailable.
+.It 3
+.Xr lemonbar 1
+terminated unsuccessfully.
+.El
+.Sh SEE ALSO
+.Xr date 1 ,
+.Xr lemonbar 1 ,
+.Xr mixerctl 1 ,
+.Xr envstat 8 ,
+.Xr sysctl 8
+.Sh HISTORY
+.Nm
+was written for
+.Nx 11.0 .
