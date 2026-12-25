@@ -513,48 +513,30 @@ EOF
 
 mem()
 {
-	MEM=
-	MEM_COLOR=$fg
+	mem_stats=$(vmstat -s | awk '
+		$2 == "pages" {
+			if ($3 == "active")
+				active = $1
+			else if ($3 == "wired")
+				wired = $1
+			else if ($3 == "paging")
+				paging = $1
+		}
+		END {
+			printf "%d\n", active + wired + paging
+		}
+	')
 
-	mem_free=$(vmstat -s 2>/dev/null | awk '
-		$2 == "pages" && $3 == "free" {
-			print $1
-			exit
-		}')
+	mem_used=$(($(echo "$mem_stats") * $(sysctl -n hw.pagesize)))
+	mem_total=$(sysctl -n hw.physmem64)
 
-	for value in "$MEMTOTAL" "$PAGESIZE" "$mem_free"
-	do
-		case "$value" in
-		''|*[!0-9]*) return ;;
-		esac
-	done
-
-	[ "$PAGESIZE" -gt 0 ] || return
-	[ "$MEMTOTAL" -gt 0 ] || return
-
-	mem_stats=$(awk -v total="$MEMTOTAL" \
-	    -v page="$PAGESIZE" -v free="$mem_free" '
+	MEM=$(awk -v used="$mem_used" -v total="$mem_total" '
 		BEGIN {
-			total_pages=int(total/page)
+			printf "%.1fG/%.1fG", used / 1073741824, total / 1073741824
+		}
+	')
 
-			if (total_pages <= 0 || free > total_pages)
-				exit
-
-			used=total_pages-free
-
-			printf "%.1f %.1f %d\n",
-			    used*page/1073741824,
-			    total/1073741824,
-			    int(used*100/total_pages)
-		}')
-
-	[ -n "$mem_stats" ] || return
-
-	read -r mem_used mem_total mem_pct <<EOF
-$mem_stats
-EOF
-
-	MEM="${mem_used}G/${mem_total}G"
+	mem_pct=$((mem_used * 100 / mem_total))
 
 	if [ "$mem_pct" -ge 90 ]; then
 		MEM_COLOR=$red
