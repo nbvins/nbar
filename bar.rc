@@ -25,7 +25,7 @@
 # Hardware settings.
 # DISK=/		# filesystem to monitor	
 # MIXER=outputs.master	# mixer to query
-# BATTERIES=bat0	# batteries to display
+# BATTERIES=all		# batteries to display (e.g. bat0,bat1)
 
 # Clock format (see date(1)).
 # DATEFMT='%a %H:%M'

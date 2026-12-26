@@ -23,7 +23,7 @@ and periodically refreshes the display.
 By default,
 .Nm
 reads its configuration from
- .Pa ~/.config/nbar/bar.rc .
+.Pa ~/.config/nbar/bar.rc .
 .Sh OPTIONS
 The following options are available:
 .Bl -tag -width Ds
@@ -61,7 +61,7 @@ Physical memory usage.
 .It Cm net
 Default-route IPv4 interface and address.
 .It Cm batt
-Charge and state of the first available battery.
+Charge and state of each selected battery.
 .It Cm vol
 Master audio volume.
 .It Cm disk
@@ -80,7 +80,7 @@ option.
 .It
 .Pa ~/.config/nbar/bar.rc .
 .It
-.Pa @SYSCONFDIR@/etc/nbar/bar.rc .
+.Pa @SYSCONFDIR@/nbar/bar.rc .
 .El
 .Pp
 If no configuration file is found, built-in defaults are used.
@@ -124,7 +124,7 @@ Maximum focused window title length.
 Default:
 .Dq 40 .
 .It Va DISK
-Mout point of the filesystem to monitor.
+Mount point of the filesystem to monitor.
 Default:
 .Pa / .
 .It Va BATTERIES
@@ -134,7 +134,7 @@ Accepts individual battery identifiers
 .Dq or all ,
 to select all batteries.
 Default:
-.Dq bat0 .
+.Dq all .
 .It Va MIXER
 Audio mixer control.
 Default:
@@ -182,7 +182,7 @@ settings.
 .Bl -tag -width Ds
 .It Pa ~/.config/nbar/bar.rc
 User configuration file.
-.It Pa @SYSCONFDIR@/etc/nbar/bar.rc
+.It Pa @SYSCONFDIR@/nbar/bar.rc
 System-wide configuration file.
 .El
 .Sh EXAMPLES
@@ -217,8 +217,7 @@ Successful termination.
 .It 1
 Invalid command-line arguments or configuration.
 .It 2
-.Xr lemonbar 1
-is unavailable.
+A required command is unavailable.
 .It 3
 .Xr lemonbar 1
 terminated unsuccessfully.

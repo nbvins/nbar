@@ -3,10 +3,10 @@
 # nbar -- system status for NetBSD.
 #
 
-VERSION=1.2
+VERSION=1.2.1
 
-PATH=/bin:/sbin:/usr/bin:/usr/sbin
-PATH=${PATH}:/usr/X11R7/bin:/usr/pkg/bin
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/X11R7/bin
+PATH=${PATH}:/usr/pkg/bin:@PREFIX@/bin
 LC_NUMERIC=C
 export PATH LC_NUMERIC
 
@@ -46,12 +46,8 @@ is_uint()
 	case "$1" in
 	''|*[!0-9]*) return 1 ;;
 	esac
-
-	[ "${#1}" -le 5 ] || return 1
-
-	awk -v n="$1" -v max="$2" '
-		BEGIN { exit !(n >= 1 && n <= max) }
-	'
+	[ "${#1}" -le 5 ] &&
+	    [ "$1" -ge 1 ] && [ "$1" -le "$2" ]
 }
 
 is_color()
@@ -60,7 +56,6 @@ is_color()
 	??????) ;;
 	*) return 1 ;;
 	esac
-
 	case "$1" in
 	*[!0123456789abcdefABCDEF]*) return 1 ;;
 	esac
@@ -95,7 +90,6 @@ fi
 
 if [ "${opt_config+x}" ]; then
 	CONFIG=$opt_config
-
 	if [ -z "$CONFIG" ] || [ ! -r "$CONFIG" ]; then
 		printf '%s: cannot read configuration file: %s\n' \
 		    "${0##*/}" "$CONFIG" >&2
@@ -147,9 +141,7 @@ C3=${C3:-FF5F00}
 is_uint "$HEIGHT" 1000 || HEIGHT=24
 is_uint "$WIDTH" 32768 || WIDTH=1280
 is_uint "$INTERVAL" 3600 || INTERVAL=2
-is_uint "$TITLELEN" 4096 || TITLELEN=40
-
-[ "$TITLELEN" -ge 4 ] || TITLELEN=40
+is_uint "$TITLELEN" 4096 && [ "$TITLELEN" -ge 4 ] || TITLELEN=40
 
 case "$BOTTOM" in
 0|1) ;;
@@ -174,7 +166,6 @@ while [ -n "$host_fields" ]
 do
 	field=${host_fields%%,*}
 	host_fields=${host_fields#*,}
-
 	case "$field" in
 	vendor|product|version) ;;
 	*)
@@ -197,7 +188,6 @@ while [ -n "$batteries" ]
 do
 	battery=${batteries%%,*}
 	batteries=${batteries#*,}
-
 	case "$battery" in
 	all) ;;
 	bat[0-9]*)
@@ -229,7 +219,6 @@ while [ -n "$fields" ]
 do
 	field=${fields%%,*}
 	fields=${fields#*,}
-
 	case "$field" in
 	host|wm|desktop|cpu|mem|net|batt|vol|disk|clock) ;;
 	*)
@@ -269,13 +258,23 @@ clean()
 
 title()
 {
-	awk -v max="$TITLELEN" '
-		length($0) > max {
-			print substr($0, 1, max - 3) "..."
-			next
+	# Force byte-oriented awk, for portability.
+	LC_ALL=C awk -v max="$TITLELEN" '
+	{
+		n = cut = 0
+
+		for (i = 1; i <= length($0); i++) {
+			if (substr($0, i, 1) ~ /[\200-\277]/)
+				continue
+			if (++n == max - 2)
+				cut = i - 1
+			if (n > max) {
+				print substr($0, 1, cut) "..."
+				next
+			}
 		}
-		{ print }
-	'
+		print
+	}'
 }
 
 has_field()
@@ -308,7 +307,6 @@ if has_field host; then
 		do
 			field=${host_fields%%,*}
 			host_fields=${host_fields#*,}
-
 			case "$field" in
 			vendor) oid=machdep.dmi.system-vendor ;;
 			product) oid=machdep.dmi.system-product ;;
@@ -317,7 +315,6 @@ if has_field host; then
 
 			value=$(sysctl -n "$oid" 2>/dev/null) || continue
 			[ -n "$value" ] || continue
-
 			HOST="${HOST}${HOST:+ }${value}"
 		done
 	fi
@@ -348,10 +345,10 @@ wm()
 	if [ -z "$wm_name" ]; then
 		wm_name=$(ps -ax -o ucomm= 2>/dev/null |
 		    awk '
-			$1 ~ /^(ctwm|twm|cwm|dwm|spectrwm|i3|bspwm|awesome|\
-				xmonad|herbstluftwm|openbox|fluxbox|fvwm|\
-				fvwm3|icewm|jwm|windowmaker|wmaker|pekwm|\
-				9wm|evilwm|2bwm|ratpoison)$/ {
+			$1 ~ /^(ctwm|twm|cwm|dwm|spectrwm|i3|bspwm|awesome)$/ ||
+			$1 ~ /^(xmonad|herbstluftwm|openbox|fluxbox|fvwm)$/ ||
+			$1 ~ /^(fvwm3|icewm|jwm|windowmaker|wmaker|pekwm)$/ ||
+			$1 ~ /^(9wm|evilwm|2bwm|ratpoison)$/ {
 				print $1
 				exit
 			}')
@@ -411,7 +408,6 @@ cpu()
 
 				value = substr($0, RSTART, RLENGTH)
 				sub(/^.* = /, "", value)
-
 				counter[i] = value
 			}
 
